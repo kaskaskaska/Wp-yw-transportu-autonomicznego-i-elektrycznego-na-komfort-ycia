@@ -1,0 +1,392 @@
+---
+title: "Projekt 1 - Wpływ transportu autonomicznego i elektrycznego na komfort życia"
+author: "Nikoletta Górska, Katarzyna Krygier"
+date: "2026-04-20"
+output:
+  html_document: default
+  pdf_document: default
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, warning = FALSE, message = FALSE)
+```
+
+# Część 1 - Praca z danymi (arkusz Excel)
+
+## Wczytanie i przygotowanie danych
+
+```{r}
+library(readxl)
+library(ggplot2)
+library(dplyr)
+```
+
+```{r}
+dane <- read_excel("Badanie_Transport_Przyszlosci_GR2 (1).xlsx")
+```
+
+```{r}
+str(dane)
+summary(dane)
+```
+
+### Czyszczenie danych - konwersja zmiennych kategorycznych na faktory
+
+```{r}
+dane$Posiadanie_pojazdu_EV      <- as.factor(dane$Posiadanie_pojazdu_EV)
+dane$Główny_środek_transportu   <- as.factor(dane$Główny_środek_transportu)
+dane$Miejsce_zamieszkania       <- as.factor(dane$Miejsce_zamieszkania)
+dane$Płeć                       <- as.factor(dane$Płeć)
+dane$Wykształcenie              <- as.factor(dane$Wykształcenie)
+```
+
+---
+
+## Problem badawczy 1 - Test chi-kwadrat niezależności
+
+**Pytanie badawcze:** Czy posiadanie pojazdu elektrycznego (EV) jest niezależne od miejsca zamieszkania?
+
+### Hipotezy
+
+- **H0:** Posiadanie pojazdu elektrycznego jest niezależne od miejsca zamieszkania.  
+- **H1:** Istnieje statystycznie istotna zależność między posiadaniem EV a miejscem zamieszkania.
+
+```{r}
+tab <- table(dane$Posiadanie_pojazdu_EV, dane$Miejsce_zamieszkania)
+tab
+```
+
+```{r}
+chisq_wynik <- chisq.test(tab)
+chisq_wynik
+```
+
+### Wizualizacje
+
+```{r}
+ggplot(dane, aes(x = Miejsce_zamieszkania, fill = Posiadanie_pojazdu_EV)) +
+  geom_bar(position = "dodge") +
+  labs(title = "Posiadanie EV a miejsce zamieszkania",
+       x = "Miejsce zamieszkania", y = "Liczba respondentów",
+       fill = "Posiada EV") +
+  theme_minimal() +
+  scale_fill_manual(values = c("orchid3", "slateblue4"))
+```
+
+```{r}
+ggplot(dane, aes(x = Miejsce_zamieszkania, fill = Posiadanie_pojazdu_EV)) +
+  geom_bar(position = "fill") +
+  labs(title = "Udział procentowy posiadaczy EV wg miejsca zamieszkania",
+       x = "Miejsce zamieszkania", y = "Udział",
+       fill = "Posiada EV") +
+  scale_y_continuous(labels = scales::percent) +
+  theme_minimal() +
+  scale_fill_manual(values = c("orchid3", "slateblue4"))
+```
+
+### Wniosek
+
+Statystyka testowa wyniosła X-squared = `1.4514`, 
+p-value = `0.484`.  
+Ponieważ p-value > 0,05, **brak podstaw do odrzucenia hipotezy zerowej**.  
+Nie stwierdzono istotnej statystycznie zależności między miejscem zamieszkania a posiadaniem pojazdu elektrycznego w badanej próbie.
+
+---
+
+## Problem badawczy 2 - Porównanie dwóch populacji
+
+**Pytanie badawcze:** Czy poziom stresu podczas jazdy różni się między kobietami a mężczyznami?
+
+### Hipotezy
+
+- **H0:** Rozkłady poziomu stresu podczas jazdy są takie same w obu grupach.  
+- **H1:** Rozkłady różnią się między kobietami a mężczyznami.
+
+```{r}
+kobiety    <- dane$Poziom_stresu_podczas_jazdy[dane$Płeć == "Kobieta"]
+mezczyzni  <- dane$Poziom_stresu_podczas_jazdy[dane$Płeć == "Mężczyzna"]
+```
+
+### Sprawdzenie założenia normalności (test Shapiro-Wilka)
+
+```{r}
+shapiro_k <- shapiro.test(kobiety)
+shapiro_m <- shapiro.test(mezczyzni)
+shapiro_k
+shapiro_m
+```
+
+Wyniki testu Shapiro-Wilka:
+
+- Kobiety: p-value = `0.003557`  
+- Mężczyźni: p-value = `0.001938`
+
+Ponieważ w obu grupach p-value < 0,05, **odrzucamy hipotezę o normalności rozkładu**.  
+Założenie normalności nie jest spełnione, dlatego **nie stosujemy t-testu** - zamiast niego używamy nieparametrycznego **testu Wilcoxona (Manna-Whitneya)**.
+
+### Test Wilcoxona (Manna-Whitneya)
+
+```{r}
+wilcox_wynik <- wilcox.test(kobiety, mezczyzni)
+wilcox_wynik
+```
+
+### Wizualizacje
+
+```{r}
+ggplot(dane, aes(x = Płeć, y = Poziom_stresu_podczas_jazdy, fill = Płeć)) +
+  geom_boxplot(alpha = 0.7) +
+  scale_fill_manual(values = c("Kobieta" = "plum3", "Mężczyzna" = "steelblue4")) +
+  labs(title = "Poziom stresu podczas jazdy a płeć",
+       x = "Płeć", y = "Poziom stresu (1-10)") +
+  theme_minimal()
+```
+
+```{r}
+ggplot(dane, aes(x = Poziom_stresu_podczas_jazdy, fill = Płeć)) +
+  geom_density(alpha = 0.5) +
+  scale_fill_manual(values = c("Kobieta" = "plum3", "Mężczyzna" = "steelblue4")) +
+  labs(title = "Rozkład poziomu stresu wg płci",
+       x = "Poziom stresu (1-10)", y = "Gęstość") +
+  theme_minimal()
+```
+
+### Wniosek
+
+p-value testu Wilcoxona = `0.4946`.  
+Ponieważ p-value > 0,05, **brak podstaw do odrzucenia hipotezy zerowej**.  
+Nie stwierdzono statystycznie istotnej różnicy w poziomie stresu podczas jazdy między kobietami a mężczyznami w badanej próbie. Płeć nie okazała się istotnym czynnikiem różnicującym poziom odczuwanego stresu transportowego.
+
+---
+
+## Problem badawczy 3 - Test dla średniej (jednostronny)
+
+**Pytanie badawcze:** Czy średni dzienny czas dojazdu jest większy niż 30 minut?
+
+### Hipotezy
+
+- **H0:** Średni czas dojazdu = 30 minut ($\mu$ = 30)  
+- **H1:** Średni czas dojazdu > 30 minut ($\mu$ > 30)
+
+### Sprawdzenie założenia normalności
+
+```{r}
+shapiro_czas <- shapiro.test(dane$Czas_dojazdu_min)
+shapiro_czas
+n_obs <- nrow(dane)
+cat("Liczebność próby:", n_obs, "\n")
+```
+
+```{r}
+ggplot(dane, aes(x = Czas_dojazdu_min)) +
+  geom_histogram(aes(y = after_stat(density)), binwidth = 5,
+                 fill = "rosybrown2", color = "black") +
+  stat_function(fun = dnorm,
+                args = list(mean = mean(dane$Czas_dojazdu_min),
+                            sd   = sd(dane$Czas_dojazdu_min)),
+                color = "midnightblue", linewidth = 1.2) +
+  labs(title = "Histogram czasu dojazdu z nałożoną krzywą normalną",
+       x = "Czas dojazdu (min)", y = "Gęstość") +
+  theme_minimal()
+```
+
+Wynik testu Shapiro-Wilka: p-value = `0.005997`.  
+Liczebność próby wynosi n = `115`.  
+Przy dużej liczebności próby (n > 30), na mocy **Centralnego Twierdzenia Granicznego**, rozkład średniej próbkowej jest asymptotycznie normalny, co uzasadnia zastosowanie t-testu nawet przy odstępstwie od normalności w populacji.
+
+### Test t dla jednej próby (jednostronny)
+
+```{r}
+t_wynik <- t.test(dane$Czas_dojazdu_min, mu = 30, alternative = "greater")
+t_wynik
+```
+
+### Wizualizacje
+
+```{r}
+ggplot(dane, aes(x = Czas_dojazdu_min)) +
+  geom_histogram(binwidth = 5, fill = "darkseagreen", color = "black") +
+  geom_vline(xintercept = 30, color = "red4", linetype = "dashed", linewidth = 1.2) +
+  geom_vline(xintercept = mean(dane$Czas_dojazdu_min),
+             color = "midnightblue", linetype = "solid", linewidth = 1.2) +
+  labs(title = "Rozkład czasu dojazdu",
+       subtitle = "Linia czerwona: 30 min (H0), linia niebieska: średnia próbkowa",
+       x = "Czas dojazdu (min)", y = "Liczba respondentów") +
+  theme_minimal()
+```
+
+### Wniosek
+
+Statystyka t = `5.1247`, p-value = `6.14e-07`.  
+Ponieważ p-value < 0,05, **odrzucamy hipotezę zerową** na korzyść hipotezy alternatywnej.  
+Średni czas dojazdu (`38.61739` min) jest **istotnie statystycznie większy niż 30 minut**.  
+Cały przedział ufności leży powyżej 30 minut, co potwierdza jednoznaczny kierunek różnicy.
+
+---
+
+# Część 2 - Symulacja rozkładu Cauchy'ego C(5.5, $\lambda$)
+
+## Wprowadzenie teoretyczne
+
+Rozkład Cauchy'ego C(m, $\lambda$) ma gęstość:
+
+$$f(x; m, \lambda) = \frac{1}{\pi \lambda \left(1 + \left(\frac{x - m}{\lambda}\right)^2\right)}$$
+
+gdzie m to parametr położenia, a  $\lambda$ > 0 to parametr skali.  
+Rozkład Cauchy'ego **nie posiada wartości oczekiwanej ani wariancji** - ma bardzo ciężkie ogony.  
+W symulacji przyjmujemy m = 5.5 oraz $\lambda$ = 2 (zgodnie z oznaczeniami zadania C(5.5, $\lambda$)).
+
+## Analogia z Lab 3 - symulacja Monte Carlo dla różnych n
+
+Analogicznie do symulacji dla rozkładu wykładniczego z Lab 3, przeprowadzamy analizę estymatorów (mediany jako estymatora parametru położenia MLE) dla rozkładu Cauchy'ego przy różnych licznościach próby.
+
+```{r}
+set.seed(123)
+m      <- 5.5
+lambda <- 2
+M      <- 1000   # liczba powtórzeń Monte Carlo
+wielkosci_n <- c(20, 50, 100, 500, 1000)
+```
+
+### Symulacja zbieżności estymatora (mediana) dla różnych n
+
+```{r}
+wyniki_lista <- list()
+
+for (nn in wielkosci_n) {
+  mediany <- replicate(M, {
+    x_sim <- rcauchy(nn, location = m, scale = lambda)
+    median(x_sim)
+  })
+  wyniki_lista[[paste0("n=", nn)]] <- mediany
+}
+```
+
+```{r}
+# Przekształcenie do data.frame dla ggplot
+df_mc <- do.call(rbind, lapply(names(wyniki_lista), function(nm) {
+  data.frame(n = nm, mediana = wyniki_lista[[nm]])
+}))
+df_mc$n <- factor(df_mc$n, levels = paste0("n=", wielkosci_n))
+
+ggplot(df_mc, aes(x = n, y = mediana, fill = n)) +
+  geom_boxplot(alpha = 0.7) +
+  geom_hline(yintercept = m, color = "red4", linetype = "dashed", linewidth = 1.2) +
+  labs(title = "Zbieżność mediany jako estymatora m w C(5.5, 2) - konsystencja",
+       subtitle = "Linia czerwona: prawdziwa wartość m = 5.5",
+       x = "Liczebność próby (n)", y = "Mediana próbkowa") +
+  theme_minimal() +
+  theme(legend.position = "none")
+```
+
+### Rozkład estymatora dla n = 1000 vs teoria asymptotyczna
+
+```{r}
+n_duze <- 1000
+mediany_duze <- replicate(M, {
+  x_sim <- rcauchy(n_duze, location = m, scale = lambda)
+  median(x_sim)
+})
+
+# Teoretyczne odchylenie standardowe mediany MLE dla Cauchy: sqrt(pi*lambda^2 / (2*n))
+se_teoria <- sqrt(pi * lambda^2 / (2 * n_duze))
+
+ggplot(data.frame(med = mediany_duze), aes(x = med)) +
+  geom_histogram(aes(y = after_stat(density)), bins = 50,
+                 fill = "lightpink", color = "black", alpha = 0.8) +
+  stat_function(fun = dnorm,
+                args = list(mean = m, sd = se_teoria),
+                color = "darkred", linewidth = 1.5) +
+  labs(title = paste0("Rozkład mediany MLE dla C(5.5, 2), n = ", n_duze),
+       subtitle = "Czerwona krzywa: teoretyczna N(m, pi*lambda^2/(2n))",
+       x = "Mediana próbkowa", y = "Gęstość") +
+  theme_minimal()
+```
+
+### Porównanie średniej i mediany dla n = 1000
+
+```{r}
+set.seed(123)
+x_cauchy <- rcauchy(1000, location = m, scale = lambda)
+
+cat("Średnia arytmetyczna:", round(mean(x_cauchy), 4), "\n")
+cat("Mediana:             ", round(median(x_cauchy), 4), "\n")
+cat("Prawdziwe m = 5.5\n")
+```
+
+```{r}
+ggplot(data.frame(x = x_cauchy), aes(x = x)) +
+  geom_histogram(aes(y = after_stat(density)), bins = 80,
+                 fill = "lightsteelblue1", color = "black") +
+  coord_cartesian(xlim = c(-20, 30)) +
+  geom_vline(xintercept = m,              color = "red",  linetype = "dashed", linewidth = 1.2) +
+  geom_vline(xintercept = median(x_cauchy), color = "midnightblue", linetype = "solid",  linewidth = 1.2) +
+  labs(title = "Histogram próbki z C(5.5, 2), n = 1000",
+       subtitle = "Linia czerwona: m = 5.5, linia niebieska: mediana próbkowa",
+       x = "x", y = "Gęstość") +
+  theme_minimal()
+```
+
+### Wnioski z symulacji
+
+W przeprowadzonej symulacji zaobserwowano:
+
+- **Mediana** jest zbieżnym i asymptotycznie normalnym estymatorem parametru położenia m - jej rozproszenie maleje wraz ze wzrostem n (widoczne na wykresie pudełkowym).
+- **Średnia arytmetyczna** nie jest wiarygodną miarą tendencji centralnej dla rozkładu Cauchy'ego. Rozkład Cauchy'ego nie posiada wartości oczekiwanej, więc próbkowa średnia nie zbiega do żadnej stałej.
+- Dla dużego n rozkład mediany MLE jest bliski rozkładowi normalnemu N(m, $\pi$$\lambda^2$/(2n)), co potwierdza asymptotyczną normalność estymatora MLE - analogicznie do obserwacji z Lab 3 dla rozkładu wykładniczego.
+
+---
+
+## Funkcja informacji Fishera dla parametru $\lambda$
+
+### Wyprowadzenie wzoru
+
+Dla rozkładu Cauchy'ego C(m, $\lambda$) log-wiarogodność dla próbki x1, ...,xn wynosi:
+
+$$\ell(\lambda) = -n\ln\pi - n\ln\lambda - \sum_{i=1}^n \ln\!\left(\lambda^2 + (x_i - m)^2\right)$$
+
+Biorąc drugą pochodną względem $\lambda$ i obliczając wartość oczekiwaną, otrzymujemy **oczekiwaną informację Fishera**:
+
+$$I(\lambda) = \frac{n}{2\lambda^2}$$
+
+```{r}
+# Funkcja obliczająca oczekiwaną informację Fishera dla lambda w C(m, lambda)
+# Argumenty:
+#   x      - próbka x_1, ..., x_n (wektor numeryczny)
+#   m      - ustalony parametr położenia
+#   lambda - parametr skali
+# Wynik: wartość oczekiwanej informacji Fishera dla lambda
+
+fisher_info <- function(x, m, lambda) {
+  n <- length(x)
+  n / (2 * lambda^2)
+}
+```
+
+```{r}
+wynik_fishera <- fisher_info(x_cauchy, m, lambda)
+cat("Informacja Fishera I(lambda) dla lambda =", lambda,
+    ", n =", length(x_cauchy), ":", wynik_fishera, "\n")
+cat("Sprawdzenie analityczne: n/(2*lambda^2) =",
+    length(x_cauchy) / (2 * lambda^2), "\n")
+```
+
+Informacja Fishera wynosi **`125`**, co odpowiada n/(2$\lambda^2$) = 1000/(2*4) = 125.  
+Jest to wartość **nieujemna**, zgodna z matematyczną definicją informacji Fishera.  
+Jej odwrotność 1/I($\lambda$) = 2$\lambda^2$/n stanowi asymptotyczną wariancję estymatora MLE parametru $\lambda$.
+
+---
+
+# Podsumowanie
+
+| Problem | Test | Wynik | Wniosek |
+| ******* | **** | ***** | ******* |
+| 1 - EV vs miejsce zamieszkania | Chi-kwadrat niezależności | p > 0,05 | Brak zależności |
+| 2 - Stres vs płeć | Wilcoxona (brak normalności) | p > 0,05 | Brak różnicy |
+| 3 - Czas dojazdu > 30 min | t-test jednostronny | p < 0,05 | Średnia istotnie > 30 min |
+
+
+Część 2 potwierdziła typowe właściwości rozkładu Cauchy'ego: ciężkie ogony, brak wartości oczekiwanej oraz wyższość mediany nad średnią jako miary położenia. Informacja Fishera dla parametru $\lambda$ wynosi n/(2$\lambda^2$) i jest zawsze dodatnia.
+
+
+
